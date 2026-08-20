@@ -2,346 +2,68 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>LPI Incident Simulator OS – Ubuntu 24.04</title>
+    <title>SimuDash – LPI Workstation</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css" />
-    <style>
-        :root {
-            --ubuntu-orange: #e95420;
-            --ubuntu-purple: #772953;
-            --ubuntu-bg-dark: #3d0e2e;
-            --ubuntu-bg-mid: #5e2750;
-            --ubuntu-text: #1a1a1a;
-            --ubuntu-subtle: #5e5e5e;
-            --ubuntu-border: #dedede;
-            --ubuntu-shadow: 0 8px 24px rgba(0,0,0,0.12);
-            --radius: 12px;
-            --transition: 0.2s ease;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Ubuntu', 'Inter', system-ui, -apple-system, sans-serif;
-            font-size: 14px;
-        }
-
-        body {
-            background: linear-gradient(135deg, #3d0e2e 0%, #5e2750 40%, #772953 70%, #e95420 100%);
-            background-size: cover;
-            height: 100vh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-        }
-
-        /* Efeito de papel de parede sutil */
-        body::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" opacity="0.06"><circle cx="400" cy="250" r="250" fill="none" stroke="%23ffffff" stroke-width="2"/><circle cx="330" cy="190" r="25" fill="%23ffffff"/><circle cx="470" cy="190" r="25" fill="%23ffffff"/><circle cx="400" cy="260" r="20" fill="%23ffffff"/><path d="M340 230 Q400 270 460 230" stroke="%23ffffff" stroke-width="6" fill="none"/></svg>') no-repeat center;
-            background-size: cover;
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        /* Barra superior estilo GNOME Shell */
-        #top-bar {
-            background: rgba(0,0,0,0.35);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            color: white;
-            padding: 6px 18px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-weight: 500;
-            height: 36px;
-            z-index: 100;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-        }
-        .bar-badge {
-            background: rgba(0,0,0,0.4);
-            color: #e95420;
-            padding: 2px 12px;
-            border-radius: 20px;
-            font-family: 'Ubuntu Mono', monospace;
-            font-weight: bold;
-            font-size: 13px;
-            border: 1px solid rgba(255,255,255,0.2);
-        }
-
-        /* Tela Home */
-        #view-home {
-            display: flex;
-            flex: 1;
-            padding: 30px;
-            gap: 25px;
-            align-items: flex-start;
-            justify-content: flex-start;
-            position: relative;
-            z-index: 1;
-        }
-
-        /* Ícones da área de trabalho */
-        .desktop-icon {
-            width: 90px;
-            text-align: center;
-            cursor: pointer;
-            color: white;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            padding: 8px;
-            border-radius: 12px;
-            transition: background var(--transition);
-            text-shadow: 0 1px 3px rgba(0,0,0,0.5);
-        }
-        .desktop-icon:hover {
-            background: rgba(255,255,255,0.15);
-        }
-        .desktop-icon span {
-            background: rgba(0,0,0,0.35);
-            padding: 3px 10px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 500;
-            color: white;
-            backdrop-filter: blur(4px);
-        }
-
-        /* Janela estilo libadwaita moderna */
-        .window-box {
-            background: rgba(255,255,255,0.9);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border-radius: var(--radius);
-            box-shadow: var(--ubuntu-shadow), 0 0 0 1px rgba(0,0,0,0.05);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.3);
-        }
-        .window-header {
-            background: rgba(245,240,245,0.8);
-            backdrop-filter: blur(8px);
-            padding: 10px 16px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-weight: 500;
-            color: var(--ubuntu-text);
-            border-bottom: 1px solid rgba(0,0,0,0.08);
-            user-select: none;
-            border-radius: var(--radius) var(--radius) 0 0;
-        }
-        .window-body {
-            padding: 20px;
-            color: var(--ubuntu-text);
-            flex: 1;
-            overflow-y: auto;
-        }
-
-        /* Lista de chamados */
-        .mail-list {
-            background: rgba(0,0,0,0.04);
-            border-radius: 8px;
-            overflow: hidden;
-            margin-bottom: 16px;
-            border: 1px solid var(--ubuntu-border);
-        }
-        .mail-item {
-            padding: 12px 16px;
-            cursor: pointer;
-            transition: background var(--transition);
-            border-bottom: 1px solid var(--ubuntu-border);
-            font-weight: 500;
-        }
-        .mail-item:last-child { border-bottom: none; }
-        .mail-item:hover,
-        .mail-item.active {
-            background: var(--ubuntu-purple);
-            color: white;
-        }
-
-        /* Botões modernos flat */
-        .btn-retro {
-            background: #f0f0f0;
-            border: none;
-            border-radius: 8px;
-            padding: 10px 18px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all var(--transition);
-            color: var(--ubuntu-text);
-            display: block;
-            width: 100%;
-            margin-top: 10px;
-        }
-        .btn-retro:hover {
-            background: #e0e0e0;
-        }
-        .btn-retro:active {
-            background: #d0d0d0;
-        }
-        .btn-action {
-            background: var(--ubuntu-orange);
-            color: white;
-        }
-        .btn-action:hover {
-            background: #f9733e;
-        }
-
-        /* Tela de desafio */
-        #view-challenge {
-            display: none;
-            flex: 1;
-            padding: 20px;
-            gap: 20px;
-            z-index: 1;
-        }
-        #panel-left {
-            width: 40%;
-            min-width: 300px;
-        }
-        #panel-right {
-            width: 60%;
-            display: flex;
-            flex-direction: column;
-        }
-        #terminal-container {
-            flex: 1;
-            background: #1e1e1e;
-            border-radius: 0 0 var(--radius) var(--radius);
-            overflow: hidden;
-        }
-
-        code {
-            background: rgba(0,0,0,0.06);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-family: 'Ubuntu Mono', monospace;
-            font-size: 13px;
-        }
-
-        hr {
-            border: 0.5px solid var(--ubuntu-border);
-            margin: 14px 0;
-        }
-
-        #result-msg {
-            margin-top: 12px;
-            padding: 12px;
-            border-radius: 8px;
-            display: none;
-            font-weight: 500;
-            background: rgba(0,0,0,0.05);
-            border: 1px solid var(--ubuntu-border);
-        }
-
-        /* Botão de fechar no header */
-        .window-header button {
-            background: #e95420;
-            color: white;
-            border: none;
-            border-radius: 50%;
-            width: 20px;
-            height: 20px;
-            font-size: 12px;
-            line-height: 20px;
-            text-align: center;
-            cursor: pointer;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/css/style.css" />
 </head>
 <body>
-
-    <!-- BARRA SUPERIOR -->
     <div id="top-bar">
-        <span>🟠 Ubuntu 24.04 LTS – LPI Workstation</span>
+        <span>🟠 Ubuntu 24.04 LTS – SimuDash OS</span>
         <div>
             <span>Pontuação Total: </span>
             <span class="bar-badge" id="global-score">1000 PTS</span>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- TELA 1: DASHBOARD / INBOX DE CHAMADOS      -->
-    <!-- ========================================== -->
+    <!-- TELA HOME -->
     <div id="view-home">
-        <!-- Ícones da Área de Trabalho -->
         <div style="display: flex; flex-direction: column; gap: 20px;">
-            <div class="desktop-icon" onclick="mostrarInbox()">
+            <div class="desktop-icon" onclick="abrirDesafio()">
                 <div style="font-size: 32px;">📬</div>
-                <span>Chamados (1)</span>
+                <span>Chamados</span>
             </div>
         </div>
-
-        <!-- Janela do Leitor de E-mails/Tickets -->
         <div class="window-box" style="flex: 1; max-width: 700px;">
-            <div class="window-header">
-                <span>sysadmin-mail v1.0 – Caixa de Entrada de Incidentes</span>
-            </div>
+            <div class="window-header"><span>sysadmin-mail v1.0</span></div>
             <div class="window-body">
-                <p><b>Chamados Pendentes de Suporte Infra:</b></p><br>
-                
                 <div class="mail-list">
-                    <div class="mail-item active">
-                        <b>[CRÍTICO] Ticket #101:</b> Erro de Acesso a Log da Aplicação Web
-                    </div>
+                    <div class="mail-item active" id="inbox-title"><b>Carregando...</b></div>
                 </div>
-
-                <!-- Detalhes do Chamado Selecionado -->
                 <div class="window-box" style="background: #fff; padding: 10px;">
-                    <p><b>De:</b> sistema.monitoramento@xptoenterpase.local</p>
-                    <p><b>Para:</b> sysadmin@xptoenterpase.local</p>
-                    <p><b>Assunto:</b> Falha na leitura do arquivo /var/log/app/output.log</p>
-                    <hr style="margin: 8px 0;">
-                    <p>A aplicação principal reportou indisponibilidade. O usuário de execução <b>developer</b> não consegue acessar o arquivo de saída de logs do sistema.</p>
-                    <p><b>Requisito LPI:</b> Verifique e ajuste as permissões de acesso ao arquivo.</p>
+                    <p><b>De:</b> datadog-alerts@xpto.local</p>
+                    <p><b>Assunto:</b> <span id="inbox-subject">...</span></p>
+                    <hr>
+                    <p id="inbox-desc">Conectando ao orquestrador...</p>
                 </div>
-
-                <button class="btn-retro btn-action" onclick="abrirDesafio(1)">
-                     ATENDER CHAMADO (ABRIR TERMINAL)
-                </button>
+                <button class="btn-retro btn-action" onclick="abrirDesafio()">ABRIR TERMINAL DE INCIDENTE</button>
             </div>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- TELA 2: MODO DESAFIO (SPLIT TERMINAL)      -->
-    <!-- ========================================== -->
+    <!-- TELA DESAFIO -->
     <div id="view-challenge">
-        <!-- Painel Esquerdo: Instruções -->
         <div id="panel-left" class="window-box">
+            <div style="background: rgba(218, 54, 51, 0.1); border: 1px solid #da3633; border-radius: 8px; padding: 10px; text-align: center; margin-bottom: 15px;">
+    <span style="font-size: 12px; font-weight: bold; color: #da3633; text-transform: uppercase;">⏱️ SLA / Tempo Restante</span>
+    <div id="timer-display" style="font-size: 28px; font-weight: bold; color: #da3633; font-family: 'Ubuntu Mono', monospace;">10:00</div>
+</div>
             <div class="window-header">
-                <span>Ticket #101 – LPI Essentials</span>
+                <span id="panel-title">Terminal Remoto</span>
                 <button onclick="voltarHome()">✕</button>
             </div>
             <div class="window-body" style="display: flex; flex-direction: column; gap: 10px;">
-                <h3>Incidente #101: Permissões</h3>
-                <p>O usuário <code>developer</code> precisa conseguir ler o arquivo <code>/var/log/app/output.log</code>.</p>
-                
+                <h3 id="challenge-title">...</h3>
+                <p id="challenge-desc">...</p>
                 <hr>
-                
-                <button class="btn-retro" onclick="pedirDica()"> Pedir Dica (-100 pts)</button>
-                <button class="btn-retro btn-action" onclick="validarSolucao()"> Validar Solução</button>
-
-                <div id="result-msg" style="margin-top: 10px; padding: 8px; display: none; font-weight: bold;"></div>
-                
-                <br>
-                <button class="btn-retro" onclick="voltarHome()">⬅ Voltar para o Dashboard</button>
+                <button class="btn-retro" onclick="pedirDica()">💡 Pedir Inteligência (- pts)</button>
+                <button class="btn-retro btn-action" id="btn-validar" onclick="validarSolucao()">✅ Validar Solução</button>
+                <button class="btn-retro btn-success" id="btn-next" style="display: none;" onclick="avancarNivel()">➔ Iniciar Próxima Quest</button>
+                <div id="result-msg"></div>
+                <br><button class="btn-retro" onclick="voltarHome()">⬅ Voltar ao Dashboard</button>
             </div>
         </div>
-
-        <!-- Painel Direito: Terminal -->
         <div id="panel-right" class="window-box">
-            <div class="window-header">
-                <span>Terminal – developer@ubuntu:~</span>
-            </div>
+            <div class="window-header"><span>Console TTY</span></div>
             <div id="terminal-container"></div>
         </div>
     </div>
