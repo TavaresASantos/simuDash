@@ -1,0 +1,7 @@
+flask==3.0.2
+flask-socketio==5.3.6
+docker==7.0.0
+PyQt6==6.6.1
+PyQt6-WebEngine==6.6.0
+python-engineio==4.9.0
+python-socketio==5.11.1
