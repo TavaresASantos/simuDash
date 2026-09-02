@@ -49,16 +49,18 @@ function atualizarDisplayTimer() {
 }
 
 function estourouTempo() {
-    alert("💥 TEMPO ESGOTADO! O SLA foi violado e a aplicação principal caiu.\n\nA máquina será reiniciada para você tentar novamente.");
+    alert(" TEMPO ESGOTADO! O SLA foi violado e a aplicação principal caiu.\n\nA máquina será reiniciada para você tentar novamente.");
     fetch('/reiniciar_cenario', { method: 'POST' })
         .then(res => res.json())
         .then(data => {
-            document.getElementById('global-score').innerText = data.nova_pontuacao + " PTS";
+            if (data.nova_pontuacao !== undefined) {
+                document.getElementById('global-score').innerText = data.nova_pontuacao + " PTS";
+            }
             if (term) { 
                 term.clear(); 
                 term.focus(); 
             }
-            iniciarTimer(); // Reinicia o timer do zero
+            iniciarTimer();
         });
 }
 
@@ -69,7 +71,9 @@ function carregarStatusAtual() {
     fetch('/status_atual')
         .then(res => res.json())
         .then(data => {
-            document.getElementById('global-score').innerText = data.pontuacao + " PTS";
+            if (data.pontuacao !== undefined) {
+                document.getElementById('global-score').innerText = data.pontuacao + " PTS";
+            }
             document.getElementById('inbox-title').innerHTML = `<b>[CRÍTICO] ${data.titulo}</b>`;
             document.getElementById('inbox-subject').innerText = `Incidente #${data.nivel} Detectado`;
             document.getElementById('inbox-desc').innerHTML = data.contexto.replace(/\n/g, '<br>');
@@ -87,16 +91,29 @@ function abrirDesafio() {
             cursorBlink: true, 
             theme: { background: '#1e1e1e', foreground: '#ffffff' } 
         });
+        
         fitAddon = new FitAddon.FitAddon();
         term.loadAddon(fitAddon);
         term.open(document.getElementById('terminal-container'));
-        fitAddon.fit();
+        
+        setTimeout(() => {
+            fitAddon.fit();
+        }, 50);
 
         term.onData(data => socket.emit('pty_input', { input: data }));
         socket.on('pty_output', data => term.write(data.output));
-        window.addEventListener('resize', () => fitAddon.fit());
+
+        term.onResize(size => {
+            socket.emit('resize', { cols: size.cols, rows: size.rows });
+        });
+
+        window.addEventListener('resize', () => {
+            if (fitAddon && term) {
+                fitAddon.fit();
+            }
+        });
         
-        iniciarTimer(); // Inicia o SLA de 10 min na primeira abertura
+        iniciarTimer();
     } else {
         setTimeout(() => { 
             fitAddon.fit(); 
@@ -115,17 +132,19 @@ function pedirDica() {
         .then(res => res.json())
         .then(data => {
             if (data.status === 'OK') {
-                document.getElementById('global-score').innerText = data.nova_pontuacao + " PTS";
-                alert("💡 INTELIGÊNCIA LPI:\n\n" + data.texto);
+                if (data.nova_pontuacao !== undefined) {
+                    document.getElementById('global-score').innerText = data.nova_pontuacao + " PTS";
+                }
+                alert(" INTELIGÊNCIA LPI:\n\n" + data.texto);
             } else {
-                alert("⚠️ " + data.mensagem);
+                alert(" " + data.mensagem);
             }
         });
 }
 
 function validarSolucao() {
     const btnValidar = document.getElementById('btn-validar');
-    btnValidar.innerText = "⏳ Verificando Integridade...";
+    btnValidar.innerText = " Verificando Integridade...";
     btnValidar.disabled = true;
 
     fetch('/validar', { method: 'POST' })
@@ -134,27 +153,41 @@ function validarSolucao() {
             const resDiv = document.getElementById('result-msg');
             const btnNext = document.getElementById('btn-next');
             resDiv.style.display = 'block';
-            btnValidar.innerText = "✅ Validar Solução";
+            btnValidar.innerText = " Validar Solução";
             btnValidar.disabled = false;
 
             if (data.status === 'SUCCESS') {
-                clearInterval(timerInterval); // Para o timer pois o nível foi concluído
+                clearInterval(timerInterval);
                 resDiv.style.backgroundColor = '#2ea043'; 
                 resDiv.style.color = '#fff';
-                resDiv.innerHTML = `🎉 TROUBLESHOOTING CONCLUÍDO! Nível ${data.proximo_nivel} Liberado.`;
+                resDiv.innerHTML = ` TROUBLESHOOTING CONCLUÍDO! Nível ${data.proximo_nivel} Liberado.`;
                 btnValidar.style.display = 'none';
                 btnNext.style.display = 'block';
+                
+                // Atualiza a pontuação atual acumulada
+                if (data.pontuacao_atual !== undefined) {
+                    document.getElementById('global-score').innerText = data.pontuacao_atual + " PTS";
+                }
             } else if (data.status === 'WIN') {
                 clearInterval(timerInterval);
-                resDiv.style.backgroundColor = '#e95420'; 
-                resDiv.style.color = '#fff';
-                resDiv.innerHTML = `🏆 VITÓRIA! ${data.mensagem}`;
-                btnValidar.style.display = 'none';
+                
+                // Exibe a pontuação final na barra superior e na tela de parabéns
+                if (data.pontuacao_final !== undefined) {
+                    document.getElementById('global-score').innerText = data.pontuacao_final + " PTS";
+                    document.getElementById('final-score-display').innerText = data.pontuacao_final + " PTS";
+                }
+
+                // Abre a tela de parabéns / vitória
+                document.getElementById('view-win').style.display = 'flex';
             } else {
                 resDiv.style.backgroundColor = '#da3633'; 
                 resDiv.style.color = '#fff';
-                resDiv.innerHTML = '❌ O INCIDENTE PERSISTE. Sistema ainda comprometido.';
-                document.getElementById('global-score').innerText = data.nova_pontuacao + " PTS";
+                resDiv.innerHTML = ' O INCIDENTE PERSISTE. Sistema ainda comprometido.';
+                
+                // Atualiza o placar com o valor penalizado
+                if (data.nova_pontuacao !== undefined) {
+                    document.getElementById('global-score').innerText = data.nova_pontuacao + " PTS";
+                }
             }
         });
 }
@@ -180,7 +213,7 @@ function avancarNivel() {
                 }
                 
                 carregarStatusAtual();
-                iniciarTimer(); // Reinicia o cronômetro para os próximos 10 minutos do novo nível
+                iniciarTimer();
             }
         });
 }

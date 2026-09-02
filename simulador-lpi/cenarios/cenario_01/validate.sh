@@ -1,11 +1,7 @@
 #!/bin/bash
-# cenarios/cenario_01/validate.sh
-
-# Executa o teste de leitura explicitamente na pele do usuário 'developer'
-if sudo -u developer cat /var/log/app/output.log > /dev/null 2>&1; then
-    echo "OK"
-    exit 0   # Retorno 0 = Sucesso
+PERMISSOES=$(stat -c "%A" /var/log/app/output.log)
+if [[ "$PERMISSOES" == *r* ]]; then
+    exit 0
 else
-    echo "ERRO"
-    exit 1   # Retorno 1 = Falha
+    exit 1
 fi

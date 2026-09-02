@@ -3,6 +3,9 @@ import pty
 import select
 import subprocess
 import docker
+import struct
+import fcntl
+import termios
 from flask import Flask, render_template, jsonify
 from flask_socketio import SocketIO
 
@@ -14,11 +17,7 @@ container = None
 fd = None
 
 # ==========================================
-# 1. ESTADO E GAMIFICAÇÃO
-# ==========================================
-# [Substitua o bloco ESTADO no seu app.py atual por este]
-# ==========================================
-# 1. ESTADO E GAMIFICAÇÃO (LORE SRE)
+# 1. ESTADO E GAMIFICAÇÃO (LORE)
 # ==========================================
 ESTADO = {
     "nivel_atual": 1,
@@ -27,53 +26,52 @@ ESTADO = {
     "cenarios": {
         1: {
             "imagem": "cenario_01:latest",
-            "titulo": "Quest 01: Incidente no Datadog",
-            "contexto": "Você assumiu o plantão de infraestrutura da XptoEnterprise e notou que o Datadog parou de receber logs de uma API crítica.\n\nO time de desenvolvimento tentou investigar, mas relatou que perdeu acesso ao arquivo de saída no servidor.\n\n[Missão] O SLA está correndo! Encontre o que aconteceu com /var/log/app/output.log e restaure a permissão de leitura para o usuário 'developer'.",
+            "titulo": "Quest 01: Acesso Negado (LPI 5.3)",
+            "contexto": "Você assumiu o plantão e a aplicação principal caiu. O time de desenvolvimento relatou que o sistema não consegue ler o próprio arquivo de log.\n\n[Missão] O SLA está correndo! Restaure a permissão de leitura do arquivo /var/log/app.log para que a aplicação volte a funcionar.",
             "dicas": [
-                {"texto": "Use 'ls -la /var/log/app/' para investigar as permissões atuais. Repare nos hífens '---'.", "custo": 50},
-                {"texto": "Como você não é o dono do arquivo, precisará usar 'sudo chmod 644 /var/log/app/output.log'.", "custo": 100}
+                {"texto": "Use 'ls -la /var/log/' para investigar as permissões atuais do arquivo app.log. Repare nos hífens '---'.", "custo": 50},
+                {"texto": "O arquivo perdeu todas as permissões. Use 'chmod +r /var/log/app.log' ou 'chmod 400 /var/log/app.log' para liberar a leitura.", "custo": 100}
             ]
         },
         2: {
             "imagem": "cenario_02:latest", 
-            "titulo": "Quest 02: O Devorador de CPU",
-            "contexto": "Alerta vermelho de FinOps: Um dos nossos nós da AWS disparou o alarme de 100% de uso de CPU! A latência da aplicação subiu e os clientes estão reclamando.\n\nParece que um processo zumbi entrou em loop infinito.\n\n[Missão] Inspecione os processos ativos, encontre o ofensor e neutralize-o antes que a máquina sofra um kernel panic.",
+            "titulo": "Quest 02: O Devorador de CPU (LPI 4.3)",
+            "contexto": "Alerta vermelho: Um processo em loop infinito está consumindo excessivamente os recursos de CPU do ambiente e vai causar um travamento em breve.\n\n[Missão] Inspecione os processos ativos, localize o script ofensor e neutralize-o imediatamente.",
             "dicas": [
-                {"texto": "Use 'htop' ou 'top' para listar os processos ativos ordenados por consumo de CPU.", "custo": 50},
-                {"texto": "O processo problemático se chama 'bad_process'. Use 'sudo kill -9 <PID>' para finalizá-lo sumariamente.", "custo": 100}
+                {"texto": "Use 'htop', 'top' ou 'ps aux' para listar os processos ativos.", "custo": 50},
+                {"texto": "O processo problemático se chama 'loop_infinito.sh'. Use 'pgrep -f loop_infinito' para achar o PID e depois 'kill -9 <PID>' para matá-lo.", "custo": 100}
             ]
         },
         3: {
             "imagem": "cenario_03:latest", 
-            "titulo": "Quest 03: Blackout no Load Balancer",
-            "contexto": "Os clientes estão recebendo erro 502 Bad Gateway no portal. O nosso proxy reverso Nginx falhou ao reiniciar após um deploy automatizado que corrompeu a configuração.\n\n[Missão] O tempo de inatividade está custando caro! Encontre e corrija o erro de sintaxe no arquivo de configuração do Nginx.",
+            "titulo": "Quest 03: A Chave Perdida (LPI 2.3 e 2.4)",
+            "contexto": "A pipeline travou! Uma chave privada SSH (key.pem) foi acidentalmente movida para um diretório oculto dentro da home do root.\n\n[Missão] Encontre o diretório oculto, localize a chave e mova-a de volta para o caminho original: /root/key.pem",
             "dicas": [
-                {"texto": "O Nginx possui uma flag de validação de sintaxe muito útil. Execute 'sudo nginx -t' para descobrir a linha exata do erro.", "custo": 50},
-                {"texto": "Use 'nano /etc/nginx/nginx.conf', localize a string 'sendfile onERRO;' e corrija para 'sendfile on;'. Inicie o serviço com 'sudo service nginx start'.", "custo": 100}
+                {"texto": "Diretórios ocultos no Linux começam com um ponto (.). Use 'ls -la /root' para listá-os ou 'find /root -name key.pem' para buscar diretamente.", "custo": 50},
+                {"texto": "A chave está em /root/.hidden/. Use 'mv /root/.hidden/key.pem /root/key.pem' para restaurá-la ao local correto.", "custo": 100}
             ]
         },
         4: {
             "imagem": "cenario_04:latest", 
-            "titulo": "Quest 04: A Chave AWS Perdida",
-            "contexto": "A pipeline de CI/CD travou completamente. A chave SSH pem necessária para realizar deploys de infraestrutura desapareceu do diretório padrão (/root/deploy_key.pem).\n\nAlguém moveu o arquivo sem querer durante uma manutenção noturna.\n\n[Missão] Explore os diretórios ocultos usando ferramentas de busca e mova a chave de volta para /root/deploy_key.pem.",
+            "titulo": "Quest 04: Apagão de Roteamento (LPI 4.4)",
+            "contexto": "Isolamento total! O ambiente perdeu a conectividade externa devido à remoção acidental da rota padrão da tabela de roteamento.\n\n[Missão] Inspecione a rede e restaure a rota padrão apontando para o gateway da rede Docker (172.17.0.1).",
             "dicas": [
-                {"texto": "Use o comando 'find /root -type f -name \"*.pem\"' para caçar qualquer arquivo com a extensão de chave.", "custo": 50},
-                {"texto": "A chave está escondida. Use 'sudo mv /root/.hidden_backup/.key_lost.pem /root/deploy_key.pem' para restaurá-la ao local original.", "custo": 100}
+                {"texto": "Execute 'ip route' para verificar as rotas ativas. Você notará que a linha 'default' desapareceu.", "custo": 50},
+                {"texto": "Para adicionar a rota padrão novamente, o comando é: 'ip route add default via 172.17.0.1'. Teste conectividade com 'ping 8.8.8.8'.", "custo": 100}
             ]
         },
         5: {
             "imagem": "cenario_05:latest", 
-            "titulo": "Quest 05: Apagão de Roteamento",
-            "contexto": "Isolamento total! Um script de automação de rede rodou com parâmetros errados e agora o servidor de banco de dados perdeu acesso à internet. A rede local está operando, mas conexões externas falham.\n\n[Missão] Inspecione a tabela de roteamento do kernel e restaure a conectividade recriando a rota padrão (default gateway).",
+            "titulo": "Quest 05: Faxina de Logs (LPI 3.3)",
+            "contexto": "O disco está quase cheio! Arquivos de log antigos estão se acumulando em /var/log/app_logs/ devido à ausência de uma rotina de limpeza.\n\n[Missão] Crie um script Bash ou execute um comando que exclua APENAS os arquivos .log que tenham mais de 7 dias, preservando os logs recentes.",
             "dicas": [
-                {"texto": "Execute 'ip route' para verificar as rotas ativas. Você notará que a linha 'default via ...' não existe.", "custo": 50},
-                {"texto": "Para adicionar a rota padrão novamente, o comando é: 'sudo ip route add default via 172.17.0.1'. Teste com 'ping 8.8.8.8'.", "custo": 100}
+                {"texto": "O comando 'find' é perfeito para isso. Use os parâmetros '-type f' (arquivo), '-name \"*.log\"' (extensão) e '-mtime +7' (mais de 7 dias).", "custo": 50},
+                {"texto": "A solução em uma linha é: 'find /var/log/app_logs -type f -name \"*.log\" -mtime +7 -exec rm {} \\;' ou usando xargs.", "custo": 100}
             ]
         }
     }
 }
 
-# [Adicione esta nova rota no final das rotas HTTP, perto do /proximo_cenario]
 @app.route('/reiniciar_cenario', methods=['POST'])
 def reiniciar_cenario():
     # Rota chamada pelo JavaScript quando o tempo de 10 minutos se esgota
@@ -89,15 +87,15 @@ def iniciar_container(nivel):
     
     try:
         c_antigo = docker_client.containers.get("simulador_lab")
-        c_antigo.stop()
-        c_antigo.remove()
+        c_antigo.stop(timeout=1)
+        c_antigo.remove(force=True)
     except Exception:
         pass
 
     imagem_alvo = ESTADO["cenarios"][nivel]["imagem"]
     pasta_cenario = f"cenarios/cenario_0{nivel}"
     
-    # Lazy Loading: Se a imagem não existir, faz o build na hora!
+    # Lazy Loading: Se a imagem não existir, faz o build na hora
     try:
         docker_client.images.get(imagem_alvo)
     except docker.errors.ImageNotFound:
@@ -117,7 +115,7 @@ def iniciar_container(nivel):
 
     master, slave = pty.openpty()
     proc = subprocess.Popen(
-        ["docker", "exec", "-it", "simulador_lab", "/bin/bash"],
+        ["docker", "exec", "-it", "-e", "TERM=xterm-256color", "simulador_lab", "/bin/bash"],
         stdin=slave, stdout=slave, stderr=slave, close_fds=True
     )
     fd = master
@@ -172,21 +170,38 @@ def pedir_dica():
             return jsonify({"status": "NO_FUNDS", "mensagem": "Pontos insuficientes."})
     return jsonify({"status": "MAX_HINTS", "mensagem": "Todas as dicas já foram usadas."})
 
+# Exemplo de como a rota /validar deve retornar a pontuação
 @app.route('/validar', methods=['POST'])
 def validar():
     global container
     if container:
         res = container.exec_run("/validate.sh", user="root")
+        
         if res.exit_code == 0:
+            # Acertou! Podemos bonificar o usuário (ex: +200 pontos por cenário concluído)
+            ESTADO["pontuacao"] += 200
+            
             if ESTADO["nivel_atual"] < len(ESTADO["cenarios"]):
                 ESTADO["nivel_atual"] += 1
-                ESTADO["dica_atual"] = 0 # Reseta dicas pro prox nivel
-                return jsonify({'status': 'SUCCESS', 'proximo_nivel': ESTADO["nivel_atual"]})
+                ESTADO["dica_atual"] = 0
+                return jsonify({
+                    'status': 'SUCCESS', 
+                    'proximo_nivel': ESTADO["nivel_atual"],
+                    'pontuacao_atual': ESTADO["pontuacao"] # Envia a pontuação atualizada
+                })
             else:
-                return jsonify({'status': 'WIN', 'mensagem': 'Parabéns! Você salvou a infraestrutura.'})
+                return jsonify({
+                    'status': 'WIN', 
+                    'mensagem': 'Parabéns!',
+                    'pontuacao_final': ESTADO["pontuacao"] # Envia a pontuação final
+                })
         else:
-            ESTADO["pontuacao"] = max(0, ESTADO["pontuacao"] - 50) # Penalidade de erro
-            return jsonify({'status': 'FAILED', 'nova_pontuacao': ESTADO["pontuacao"]})
+            # Errou: aplica penalidade de 50 pontos
+            ESTADO["pontuacao"] = max(0, ESTADO["pontuacao"] - 50)
+            return jsonify({
+                'status': 'FAILED', 
+                'nova_pontuacao': ESTADO["pontuacao"] # Envia a pontuação penalizada
+            })
     return jsonify({'status': 'ERROR'})
 
 @app.route('/proximo_cenario', methods=['POST'])
@@ -198,7 +213,8 @@ def proximo_cenario():
 # 4. WEBSOCKETS (XTERM.JS)
 # ==========================================
 @socketio.on('connect')
-def connect():
+def connect(auth=None):
+    # Aceita o argumento auth enviado pelo Socket.IO para evitar o TypeError
     iniciar_container(ESTADO["nivel_atual"])
 
 @socketio.on('pty_input')
@@ -206,6 +222,16 @@ def pty_input(data):
     global fd
     if fd:
         os.write(fd, data['input'].encode())
+
+# A ROTA ABAIXO É O QUE PERMITE O NANO FUNCIONAR DIREITO!
+@socketio.on('resize')
+def pty_resize(data):
+    global fd
+    if fd:
+        rows = data['rows']
+        cols = data['cols']
+        winsize = struct.pack("HHHH", rows, cols, 0, 0)
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, winsize)
 
 if __name__ == '__main__':
     socketio.run(app, port=5000, debug=False)

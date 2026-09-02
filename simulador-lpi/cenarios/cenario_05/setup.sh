@@ -1,10 +1,6 @@
 #!/bin/bash
-# Pastas de ruído de rede e configurações estáticas
-mkdir -p /etc/network/interfaces.d
-mkdir -p /var/log/network
-echo "auto eth0\niface eth0 inet dhcp" > /etc/network/interfaces.d/eth0.cfg
-echo "[NET] Interface up. Gateway unreachable." > /var/log/network/gateway.log
-
-# Easter Egg
-echo "alias ping_google='echo \"Tentando rota externa... Sem saída!\"; ping -c 1 8.8.8.8'" >> /root/.bashrc
-exit 0
+mkdir -p /var/log/app_logs
+touch -d "15 days ago" /var/log/app_logs/app_error_velho.log
+touch -d "10 days ago" /var/log/app_logs/app_acesso_velho.log
+touch /var/log/app_logs/app_atual.log
+echo "Logs gerados em /var/log/app_logs/"
